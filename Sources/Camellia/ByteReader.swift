@@ -2,6 +2,9 @@ public struct ByteReader: ~Escapable {
     let bytes: Span<UInt8>
     public internal(set) var index = 0
 
+    private static let cr = UInt8(ascii: "\r")
+    private static let lf = UInt8(ascii: "\n")
+
     @_lifetime(copy source)
     public init(_ source: Span<UInt8>) {
         self.bytes = source
@@ -230,6 +233,38 @@ public struct ByteReader: ~Escapable {
 
         let start = index
         index += count
+
+        return bytes.extracting(start..<index)
+    }
+
+    /// Reads and returns the bytes before the next LF, CRLF, or CR line terminator.
+    @_lifetime(copy self)
+    public mutating func readLine() throws(ByteReaderError) -> Span<UInt8> {
+        guard hasRemaining else {
+            throw ByteReaderError.endOfInput(requested: 1, remaining: 0)
+        }
+
+        let start = index
+
+        while hasRemaining {
+            switch bytes[index] {
+            case Self.lf:
+                let line = bytes.extracting(start..<index)
+                index += 1
+                return line
+
+            case Self.cr:
+                let line = bytes.extracting(start..<index)
+                index += 1
+                if hasRemaining, bytes[index] == Self.lf {
+                    index += 1
+                }
+                return line
+
+            default:
+                index += 1
+            }
+        }
 
         return bytes.extracting(start..<index)
     }

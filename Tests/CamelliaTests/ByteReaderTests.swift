@@ -205,6 +205,139 @@ import Testing
     #expect(hasRemaining)
 }
 
+@Test func readsIndividualLineEndingConventions() throws {
+    let bytes = Array("lf\ncrlf\r\ncr\r".utf8)
+    var reader = ByteReader(bytes.span)
+
+    let lf = try reader.readLine()
+    #expect(lf.count == 2)
+    #expect(lf[0] == 0x6c)
+    #expect(lf[1] == 0x66)
+    #expect(reader.index == 3)
+
+    let crlf = try reader.readLine()
+    #expect(crlf.count == 4)
+    #expect(crlf[0] == 0x63)
+    #expect(crlf[3] == 0x66)
+    #expect(reader.index == 9)
+
+    let cr = try reader.readLine()
+    #expect(cr.count == 2)
+    #expect(cr[0] == 0x63)
+    #expect(cr[1] == 0x72)
+    #expect(reader.index == bytes.count)
+    #expect(throws: ByteReaderError.endOfInput(requested: 1, remaining: 0)) {
+        _ = try reader.readLine()
+    }
+}
+
+@Test func readsMixedLineEndingsAndFinalUnterminatedLine() throws {
+    let bytes = Array("one\ntwo\r\nthree\rfour".utf8)
+    var reader = ByteReader(bytes.span)
+
+    let one = try reader.readLine()
+    #expect(one.count == 3)
+    #expect(one[0] == 0x6f)
+    #expect(one[2] == 0x65)
+    #expect(reader.index == 4)
+    let two = try reader.readLine()
+    #expect(two.count == 3)
+    #expect(two[0] == 0x74)
+    #expect(two[2] == 0x6f)
+    #expect(reader.index == 9)
+    let three = try reader.readLine()
+    #expect(three.count == 5)
+    #expect(three[0] == 0x74)
+    #expect(three[4] == 0x65)
+    #expect(reader.index == 15)
+    let four = try reader.readLine()
+    #expect(four.count == 4)
+    #expect(four[0] == 0x66)
+    #expect(four[3] == 0x72)
+    #expect(reader.index == bytes.count)
+    #expect(throws: ByteReaderError.endOfInput(requested: 1, remaining: 0)) {
+        _ = try reader.readLine()
+    }
+}
+
+@Test func readLineHandlesEmptyInputAndSingleLines() throws {
+    let emptyBytes: [UInt8] = []
+    var emptyReader = ByteReader(emptyBytes.span)
+    #expect(throws: ByteReaderError.endOfInput(requested: 1, remaining: 0)) {
+        _ = try emptyReader.readLine()
+    }
+    #expect(emptyReader.index == 0)
+
+    let unterminatedBytes = Array("line".utf8)
+    var unterminatedReader = ByteReader(unterminatedBytes.span)
+    let unterminated = try unterminatedReader.readLine()
+    #expect(unterminated.count == 4)
+    #expect(unterminated[0] == 0x6c)
+    #expect(unterminated[3] == 0x65)
+    #expect(unterminatedReader.index == unterminatedBytes.count)
+    #expect(throws: ByteReaderError.endOfInput(requested: 1, remaining: 0)) {
+        _ = try unterminatedReader.readLine()
+    }
+
+    let terminatedBytes = Array("line\n".utf8)
+    var terminatedReader = ByteReader(terminatedBytes.span)
+    let terminated = try terminatedReader.readLine()
+    #expect(terminated.count == 4)
+    #expect(terminated[0] == 0x6c)
+    #expect(terminated[3] == 0x65)
+    #expect(terminatedReader.index == terminatedBytes.count)
+    #expect(throws: ByteReaderError.endOfInput(requested: 1, remaining: 0)) {
+        _ = try terminatedReader.readLine()
+    }
+}
+
+@Test func readLineHandlesEmptyLinesAndLeadingEmptyLine() throws {
+    let bytes = Array("\n\r\n\rvalue".utf8)
+    var reader = ByteReader(bytes.span)
+
+    let first = try reader.readLine()
+    let firstIsEmpty = first.isEmpty
+    #expect(firstIsEmpty)
+    #expect(reader.index == 1)
+
+    let second = try reader.readLine()
+    let secondIsEmpty = second.isEmpty
+    #expect(secondIsEmpty)
+    #expect(reader.index == 3)
+
+    let third = try reader.readLine()
+    let thirdIsEmpty = third.isEmpty
+    #expect(thirdIsEmpty)
+    #expect(reader.index == 4)
+
+    let value = try reader.readLine()
+    #expect(value.count == 5)
+    #expect(value[0] == 0x76)
+    #expect(value[4] == 0x65)
+    #expect(reader.index == bytes.count)
+    #expect(throws: ByteReaderError.endOfInput(requested: 1, remaining: 0)) {
+        _ = try reader.readLine()
+    }
+}
+
+@Test func readLineConsumesCRLFAsOneTerminatorAndContinuesReadingBytes() throws {
+    let bytes = Array("\r\nnext\r\nZ".utf8)
+    var reader = ByteReader(bytes.span)
+
+    let empty = try reader.readLine()
+    let isEmpty = empty.isEmpty
+    #expect(isEmpty)
+    #expect(reader.index == 2)
+
+    let next = try reader.readLine()
+    #expect(next.count == 4)
+    #expect(next[0] == 0x6e)
+    #expect(next[3] == 0x74)
+    #expect(reader.index == 8)
+    #expect(try reader.readU8() == 0x5a)
+    #expect(reader.index == bytes.count)
+}
+
 @Test func slicesAbsoluteRangesWithoutMovingCursor() throws {
     let bytes: [UInt8] = [10, 20, 30, 40, 50]
     var reader = ByteReader(bytes.span)
