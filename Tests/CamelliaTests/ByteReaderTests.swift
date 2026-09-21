@@ -205,6 +205,72 @@ import Testing
     #expect(hasRemaining)
 }
 
+@Test func readBytesWhileMatchesEntireRemainingInput() {
+    let bytes: [UInt8] = [1, 2, 3]
+    var reader = ByteReader(bytes.span)
+
+    let matched = reader.readBytes(while: { $0 < 4 })
+
+    #expect(matched.count == 3)
+    #expect(matched[0] == 1)
+    #expect(matched[1] == 2)
+    #expect(matched[2] == 3)
+    #expect(reader.index == 3)
+}
+
+@Test func readBytesWhileStopsBeforeFirstNonmatchingByte() throws {
+    let bytes: [UInt8] = [1, 2, 10, 3]
+    var reader = ByteReader(bytes.span)
+
+    let matched = reader.readBytes(while: { $0 < 10 })
+
+    #expect(matched.count == 2)
+    #expect(matched[0] == 1)
+    #expect(matched[1] == 2)
+    #expect(reader.index == 2)
+    #expect(try reader.readU8() == 10)
+    #expect(reader.index == 3)
+}
+
+@Test func readBytesWhileReturnsEmptyWithoutInitialMatch() throws {
+    let bytes: [UInt8] = [10, 1, 2]
+    var reader = ByteReader(bytes.span)
+
+    let matched = reader.readBytes(while: { $0 < 10 })
+    let isEmpty = matched.isEmpty
+
+    #expect(isEmpty)
+    #expect(reader.index == 0)
+    #expect(try reader.readU8() == 10)
+    #expect(reader.index == 1)
+}
+
+@Test func readBytesWhileReturnsEmptyAtEnd() {
+    let bytes: [UInt8] = []
+    var reader = ByteReader(bytes.span)
+
+    let matched = reader.readBytes(while: { _ in true })
+    let isEmpty = matched.isEmpty
+
+    #expect(isEmpty)
+    #expect(reader.index == 0)
+}
+
+@Test func readBytesWhileStartsAtCurrentCursor() throws {
+    let bytes: [UInt8] = [0, 1, 2, 10]
+    var reader = ByteReader(bytes.span)
+    try reader.advance()
+
+    let matched = reader.readBytes(while: { $0 < 10 })
+
+    #expect(matched.count == 2)
+    #expect(matched[0] == 1)
+    #expect(matched[1] == 2)
+    #expect(reader.index == 3)
+    #expect(try reader.readU8() == 10)
+    #expect(reader.index == 4)
+}
+
 @Test func readsIndividualLineEndingConventions() throws {
     let bytes = Array("lf\ncrlf\r\ncr\r".utf8)
     var reader = ByteReader(bytes.span)

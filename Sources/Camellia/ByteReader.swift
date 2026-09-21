@@ -237,6 +237,23 @@ public struct ByteReader: ~Escapable {
         return bytes.extracting(start..<index)
     }
 
+    /// Reads and returns bytes while the predicate evaluates to true.
+    @_lifetime(copy self)
+    @inlinable
+    public mutating func readBytes(
+        while predicate: (UInt8) -> Bool
+    ) -> Span<UInt8> {
+        let bytes = remainingBytes
+        var count = 0
+
+        while count < bytes.count, predicate(bytes[count]) {
+            count += 1
+        }
+
+        try! advance(count)
+        return bytes.extracting(0..<count)
+    }
+
     /// Reads and returns the bytes before the next LF, CRLF, or CR line terminator.
     @_lifetime(copy self)
     public mutating func readLine() throws(ByteReaderError) -> Span<UInt8> {

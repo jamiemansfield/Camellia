@@ -119,6 +119,45 @@ let benchmarks: @Sendable () -> Void = {
         }
     }
 
+    Benchmark("ByteReader.readBytes(while:) (1 MiB)") { benchmark in
+        for _ in benchmark.scaledIterations {
+            var reader = ByteReader(input.span)
+            var checksum: UInt64 = 0
+
+            while reader.hasRemaining {
+                let bytes = reader.readBytes(while: { $0 != 0xff })
+                checksum &+= UInt64(bytes.count)
+                if reader.hasRemaining {
+                    checksum &+= UInt64(try! reader.readU8())
+                }
+            }
+
+            blackHole(checksum)
+        }
+    }
+
+    Benchmark("ByteReader predicate loop (1 MiB)") { benchmark in
+        for _ in benchmark.scaledIterations {
+            var reader = ByteReader(input.span)
+            var checksum: UInt64 = 0
+            let predicate: (UInt8) -> Bool = { $0 != 0xff }
+
+            while reader.hasRemaining {
+                let start = reader.index
+                while let byte = reader.peekU8(), predicate(byte) {
+                    try! reader.advance()
+                }
+                let bytes = try! reader.slice(start..<reader.index)
+                checksum &+= UInt64(bytes.count)
+                if reader.hasRemaining {
+                    checksum &+= UInt64(try! reader.readU8())
+                }
+            }
+
+            blackHole(checksum)
+        }
+    }
+
     Benchmark("ByteWriter.writeU8 reserved (1 MiB)") { benchmark in
         for _ in benchmark.scaledIterations {
             var writer = ByteWriter(initialCapacity: byteCount)
