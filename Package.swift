@@ -7,7 +7,11 @@ let package = Package(
         .library(
             name: "Camellia",
             targets: ["Camellia"]
-        )
+        ),
+        .library(
+            name: "CSVKit",
+            targets: ["CSVKit"]
+        ),
     ],
     dependencies: [
         .package(
@@ -39,6 +43,18 @@ let package = Package(
             plugins: [
                 .plugin(name: "BenchmarkPlugin", package: "benchmark")
             ]
+        ),
+
+        .target(
+            name: "CSVKit",
+            dependencies: ["Camellia"],
+            swiftSettings: [
+                .enableExperimentalFeature("Lifetimes")
+            ]
+        ),
+        .testTarget(
+            name: "CSVKitTests",
+            dependencies: ["CSVKit"]
         ),
     ],
     swiftLanguageModes: [.v6]

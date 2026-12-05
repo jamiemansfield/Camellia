@@ -118,6 +118,62 @@ do {
 
 Failed fixed-width reads and failed expectations do not partially advance the cursor.
 
+## CSVKit
+
+`CSVKit` is an additional library product in the package for lightweight, Foundation-free RFC 4180 CSV reading and writing built on `ByteReader` and `ByteWriter`.
+
+### Reading CSV
+
+```swift
+import CSVKit
+
+let contents = """
+    name,age
+    Alice,30
+    "Bob, Jr.",25
+
+    """
+var reader = CSVReader(contents.utf8.span)
+
+while reader.hasRemaining {
+    let record = try reader.readRecord()
+    print(record)
+}
+```
+
+`readRecord()` throws `CSVReaderError.endOfInput` when called with no unread input. The reader exposes `index`, `hasRemaining`, and `isAtEnd` for cursor-state checks.
+
+### Writing CSV
+
+```swift
+import CSVKit
+
+var writer = CSVWriter()
+writer.writeRecord(["name", "age"])
+writer.writeRecord(["Alice", "30"])
+writer.writeRecord(["Bob, Jr.", "25"])
+writer.writeRecord([]) // Writes a blank line.
+
+print(writer.string)
+```
+
+### Custom Delimiters
+
+Both `CSVReader` and `CSVWriter` accept a custom ASCII `delimiter` (and `CSVWriter` accepts `lineEnding: .lf` or `.crlf`):
+
+```swift
+var writer = CSVWriter(delimiter: UInt8(ascii: "\t"), lineEnding: .crlf)
+writer.writeRecord(["a", "b", "c"])
+
+let bytes = writer.bytes
+var reader = CSVReader(bytes.span, delimiter: UInt8(ascii: "\t"))
+let record = try reader.readRecord()
+```
+
+LF and CRLF terminate records. A standalone carriage return outside a quoted field is invalid; CR, LF, and CRLF inside quoted fields are preserved exactly.
+
+Blank records are read as `[""]`, while empty input contains no records.
+
 ## Development
 
 Run the test suite with:
