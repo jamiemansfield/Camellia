@@ -442,6 +442,65 @@ import Testing
     #expect(reachedEnd)
 }
 
+@Test func readUTF8WhileReadsUntilDelimiterAndLeavesDelimiterUnconsumed() throws {
+    let bytes = Array("hello:world".utf8)
+    var reader = ByteReader(bytes.span)
+
+    let result = reader.readUTF8(while: { $0 != UInt8(ascii: ":") })
+    #expect(result == "hello")
+    #expect(reader.index == 5)
+    #expect(try reader.readU8() == UInt8(ascii: ":"))
+}
+
+@Test func readUTF8WhileReadsUntilEndOfInput() {
+    let bytes = Array("hello".utf8)
+    var reader = ByteReader(bytes.span)
+
+    let result = reader.readUTF8(while: { _ in true })
+    #expect(result == "hello")
+    let reachedEnd = reader.isAtEnd
+    #expect(reachedEnd)
+}
+
+@Test func readUTF8WhileReturnsEmptyOnImmediateFailure() throws {
+    let bytes = Array(":hello".utf8)
+    var reader = ByteReader(bytes.span)
+
+    let result = reader.readUTF8(while: { $0 != UInt8(ascii: ":") })
+    #expect(result == "")
+    #expect(reader.index == 0)
+    #expect(try reader.readU8() == UInt8(ascii: ":"))
+}
+
+@Test func readUTF8WhileReturnsEmptyOnEmptyInput() {
+    let bytes: [UInt8] = []
+    var reader = ByteReader(bytes.span)
+
+    let result = reader.readUTF8(while: { _ in true })
+    #expect(result == "")
+    let reachedEnd = reader.isAtEnd
+    #expect(reachedEnd)
+}
+
+@Test func readUTF8WhileDecodesMultibyteCharacters() throws {
+    let bytes = Array("héllo 🌍!rest".utf8)
+    var reader = ByteReader(bytes.span)
+
+    let result = reader.readUTF8(while: { $0 != UInt8(ascii: "!") })
+    #expect(result == "héllo 🌍")
+    #expect(try reader.readU8() == UInt8(ascii: "!"))
+}
+
+@Test func readUTF8WhileReplacesMalformedUTF8() throws {
+    let bytes: [UInt8] = [0x61, 0xFF, 0x62, UInt8(ascii: ":"), 0x63]
+    var reader = ByteReader(bytes.span)
+
+    let result = reader.readUTF8(while: { $0 != UInt8(ascii: ":") })
+    #expect(result == "a\u{FFFD}b")
+    #expect(reader.index == 3)
+    #expect(try reader.readU8() == UInt8(ascii: ":"))
+}
+
 @Test func matchesAndConsumesUTF8WithoutAdvancingOnFailure() {
     let bytes = Array("FD payload".utf8)
     var reader = ByteReader(bytes.span)

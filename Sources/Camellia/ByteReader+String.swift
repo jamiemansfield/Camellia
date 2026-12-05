@@ -7,6 +7,16 @@ extension ByteReader {
         }
     }
 
+    /// Reads bytes while the predicate evaluates to true and decodes them as UTF-8.
+    public mutating func readUTF8(
+        while predicate: (UInt8) -> Bool
+    ) -> String {
+        let bytes = readBytes(while: predicate)
+        return bytes.withUnsafeBufferPointer { buffer in
+            String(decoding: buffer, as: UTF8.self)
+        }
+    }
+
     /// Consumes `expected` when its UTF-8 encoding is next in the input.
     /// Returns `false` and leaves the cursor unchanged otherwise.
     public mutating func match(_ expected: String) -> Bool {
